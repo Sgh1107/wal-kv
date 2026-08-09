@@ -1,6 +1,6 @@
 #pragma once
 
-#include "wal_generation_v2.hpp"
+#include "wal_generation.hpp"
 
 #include <cstdint>
 #include <memory>

@@ -1,12 +1,12 @@
-#include "database_engine_v2.hpp"
+#include "database_engine.hpp"
 
 #include "checked_arithmetic.hpp"
 #include "failpoint.hpp"
 #include "file_io.hpp"
-#include "generation_builder_v2.hpp"
-#include "record_io_v2.hpp"
-#include "recovery_v2.hpp"
-#include "storage_v2.hpp"
+#include "generation_builder.hpp"
+#include "record_io.hpp"
+#include "recovery.hpp"
+#include "storage.hpp"
 #include "wal_kv/error.hpp"
 
 #include <algorithm>

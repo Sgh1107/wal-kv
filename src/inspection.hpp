@@ -1,7 +1,7 @@
 #pragma once
 
 #include "wal_kv/database.hpp"
-#include "wal_scanner_v2.hpp"
+#include "wal_scanner.hpp"
 
 #include <cstdint>
 #include <filesystem>

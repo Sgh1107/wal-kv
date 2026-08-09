@@ -1,7 +1,7 @@
 #pragma once
 
 #include "recovery_budget.hpp"
-#include "wal_generation_v2.hpp"
+#include "wal_generation.hpp"
 #include "wal_kv/database.hpp"
 
 #include <cstdint>

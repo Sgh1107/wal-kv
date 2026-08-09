@@ -1,10 +1,10 @@
-#include "record_io_v2.hpp"
+#include "record_io.hpp"
 
 #include "checked_arithmetic.hpp"
 #include "endian.hpp"
 #include "failpoint.hpp"
 #include "file_io.hpp"
-#include "storage_v2.hpp"
+#include "storage.hpp"
 #include "wal_kv/error.hpp"
 
 #include <algorithm>

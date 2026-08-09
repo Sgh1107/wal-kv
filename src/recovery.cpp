@@ -1,10 +1,10 @@
-#include "recovery_v2.hpp"
+#include "recovery.hpp"
 
 #include "checked_arithmetic.hpp"
 #include "file_io.hpp"
 #include "recovery_budget.hpp"
 #include "wal_kv/error.hpp"
-#include "wal_scanner_v2.hpp"
+#include "wal_scanner.hpp"
 
 #include <algorithm>
 #include <limits>

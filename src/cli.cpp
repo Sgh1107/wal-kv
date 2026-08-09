@@ -1,4 +1,4 @@
-#include "inspection_v2.hpp"
+#include "inspection.hpp"
 #include "wal_kv/database.hpp"
 #include "wal_kv/error.hpp"
 

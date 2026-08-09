@@ -1,7 +1,7 @@
 #pragma once
 
-#include "storage_format_v2.hpp"
-#include "wal_generation_v2.hpp"
+#include "storage_format.hpp"
+#include "wal_generation.hpp"
 
 #include <string>
 #include <string_view>

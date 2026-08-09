@@ -1,6 +1,6 @@
 #pragma once
 
-#include "storage_format_v2.hpp"
+#include "storage_format.hpp"
 
 #include <chrono>
 #include <cstddef>

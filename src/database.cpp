@@ -1,6 +1,6 @@
 #include "wal_kv/database.hpp"
 
-#include "database_engine_v2.hpp"
+#include "database_engine.hpp"
 #include "wal_kv/error.hpp"
 
 #include <exception>

@@ -5,11 +5,11 @@
 
 ## 1. 先定义"传统 KV"
 
-"传统普通 KV"通常指下面几类，它们的设计目标各不相同：
+传统普通 KV"通常指下面几类，它们的设计目标各不相同：
 
 | 类型 | 代表 | 核心思路 |
 | --- | --- | --- |
-| LSM 系工业 KV | RocksDB / LevelDB | memtable + WAL + 分层 SSTable，后台 compaction，天然支持有序扫描 |
+| LSM 系工业 KV | RocksDB / LevelDB | memtable（内存索引） + WAL（Write-Ahead Log，预写日志） + 分层 SSTable，后台 compaction，天然支持有序扫描 |
 | 日志型内存索引 KV | Bitcask | 全量内存哈希 + append-only 数据文件，compact 时重写文件 |
 | 朴素 KV | 自己写的 `map + fwrite` | 内存结构直接落盘或定时落盘，通常没有 WAL/校验/崩溃语义 |
 | 服务型 KV | Redis（AOF/RDB） | 常驻内存，持久化作为旁路 |

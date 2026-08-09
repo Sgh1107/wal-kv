@@ -1,6 +1,6 @@
-#include "inspection_v2.hpp"
-#include "storage_format_v2.hpp"
-#include "storage_v2.hpp"
+#include "inspection.hpp"
+#include "storage_format.hpp"
+#include "storage.hpp"
 #include "test_support.hpp"
 #include "wal_kv/database.hpp"
 

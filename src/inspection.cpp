@@ -1,9 +1,9 @@
-#include "inspection_v2.hpp"
+#include "inspection.hpp"
 
 #include "checked_arithmetic.hpp"
 #include "file_io.hpp"
 #include "recovery_budget.hpp"
-#include "storage_v2.hpp"
+#include "storage.hpp"
 #include "wal_kv/error.hpp"
 
 #include <algorithm>

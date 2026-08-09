@@ -1,4 +1,4 @@
-#include "storage_format_v2.hpp"
+#include "storage_format.hpp"
 
 #include "checked_arithmetic.hpp"
 #include "endian.hpp"

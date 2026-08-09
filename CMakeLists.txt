@@ -34,19 +34,19 @@ endfunction()
 add_library(wal_kv
     src/crc32c.cpp
     src/database.cpp
-    src/database_engine_v2.cpp
+    src/database_engine.cpp
     src/error.cpp
     src/failpoint.cpp
     src/file_io.cpp
     src/file_lock.cpp
-    src/generation_builder_v2.cpp
-    src/inspection_v2.cpp
+    src/generation_builder.cpp
+    src/inspection.cpp
     src/operation_id.cpp
-    src/record_io_v2.cpp
-    src/recovery_v2.cpp
-    src/storage_format_v2.cpp
-    src/storage_v2.cpp
-    src/wal_scanner_v2.cpp
+    src/record_io.cpp
+    src/recovery.cpp
+    src/storage_format.cpp
+    src/storage.cpp
+    src/wal_scanner.cpp
 )
 add_library(wal_kv::wal_kv ALIAS wal_kv)
 

@@ -1,5 +1,5 @@
 #include "file_io.hpp"
-#include "storage_format_v2.hpp"
+#include "storage_format.hpp"
 #include "test_support.hpp"
 #include "wal_kv/database.hpp"
 

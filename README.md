@@ -206,14 +206,14 @@ pin old generation and collect live index entries
       v                               v
 +--------------------- wal_kv static library ----------------------+
 | database.cpp        public PImpl forwarding                       |
-| database_engine_v2  get / sync writer / stats / compaction        |
+| database_engine    get / sync writer / stats / compaction        |
 |                                                                  |
 | write path                   open/read path                      |
-| storage_format_v2            storage_v2                          |
-| record_io_v2                 wal_scanner_v2                      |
-| file_io + crc32c             recovery_v2 -> in-memory index      |
+| storage_format               storage                            |
+| record_io                    wal_scanner                        |
+| file_io + crc32c             recovery -> in-memory index         |
 |                                                                  |
-| generation_builder_v2        inspection_v2                       |
+| generation_builder           inspection                          |
 | compacted generation         verify / dump-wal                   |
 +------------------------------------------------------------------+
           | WAL segment fd                 | MANIFEST / CURRENT
@@ -252,14 +252,14 @@ wal-kv/
 │   └── stats.hpp                     # 运行、恢复、空间与故障统计
 ├── src/
 │   ├── database.cpp                  # public PImpl 包装
-│   ├── database_engine_v2.cpp        # CRUD、锁、poison、stats、阻塞式 compaction
-│   ├── storage_v2.cpp                # 目录/路径、LOCK、segment、MANIFEST/CURRENT 发布
-│   ├── storage_format_v2.cpp         # little-endian v2 codec 与格式校验
-│   ├── wal_scanner_v2.cpp            # buffered scan、streaming CRC、旧 batch 原子 replay
-│   ├── recovery_v2.cpp               # replay、索引重建、尾部修复与资源预算
-│   ├── generation_builder_v2.cpp     # compaction 新 generation 构建
-│   ├── record_io_v2.cpp              # record append、validated value read
-│   ├── inspection_v2.cpp             # verify / dump-wal 共用检查器
+│   ├── database_engine.cpp        # CRUD、锁、poison、stats、阻塞式 compaction
+│   ├── storage.cpp                # 目录/路径、LOCK、segment、MANIFEST/CURRENT 发布
+│   ├── storage_format.cpp         # little-endian v2 codec 与格式校验
+│   ├── wal_scanner.cpp            # buffered scan、streaming CRC、旧 batch 原子 replay
+│   ├── recovery.cpp               # replay、索引重建、尾部修复与资源预算
+│   ├── generation_builder.cpp     # compaction 新 generation 构建
+│   ├── record_io.cpp              # record append、validated value read
+│   ├── inspection.cpp             # verify / dump-wal 共用检查器
 │   ├── file_io.cpp                   # RAII fd、short I/O、EINTR、sync、checked offset
 │   ├── file_lock.cpp                 # 独占/共享 flock
 │   ├── crc32c.cpp                    # portable table-driven CRC32C
@@ -602,11 +602,11 @@ benchmark 不是正确性测试，它只记录同步写吞吐、随机读吞吐�
 建议按以下顺序阅读源码（从公共接口到内部实现）：
 
 1. `include/wal_kv/database.hpp` —— 公共 API、`OpenOptions`、`RecoveryLimits`
-2. `src/storage_format_v2.*` —— 磁盘格式：segment/manifest/CURRENT/record 的编解码与校验
-3. `src/wal_scanner_v2.*` —— buffered 顺序扫描、streaming CRC、旧 batch 原子重放
-4. `src/recovery_v2.*` —— 启动 replay、索引重建、尾部修复与资源预算
-5. `src/database_engine_v2.*` —— CRUD 主路径、writer mutex、poison、stats、compaction 编排
-6. `src/storage_v2.*` —— 目录/路径、LOCK、segment、MANIFEST+CURRENT 发布与清理
-7. `src/generation_builder_v2.*` —— compaction 新 generation 构建
-8. `src/record_io_v2.*` —— record append 与 indexed read
-9. `src/inspection_v2.*` —— verify / dump-wal
+2. `src/storage_format.*` —— 磁盘格式：segment/manifest/CURRENT/record 的编解码与校验
+3. `src/wal_scanner.*` —— buffered 顺序扫描、streaming CRC、旧 batch 原子重放
+4. `src/recovery.*` —— 启动 replay、索引重建、尾部修复与资源预算
+5. `src/database_engine.*` —— CRUD 主路径、writer mutex、poison、stats、compaction 编排
+6. `src/storage.*` —— 目录/路径、LOCK、segment、MANIFEST+CURRENT 发布与清理
+7. `src/generation_builder.*` —— compaction 新 generation 构建
+8. `src/record_io.*` —— record append 与 indexed read
+9. `src/inspection.*` —— verify / dump-wal
