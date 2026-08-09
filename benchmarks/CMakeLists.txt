@@ -1,0 +1,6 @@
+add_executable(wal-kv-bench wal_kv_bench.cpp)
+target_compile_features(wal-kv-bench PRIVATE cxx_std_17)
+target_compile_definitions(wal-kv-bench PRIVATE WAL_KV_BUILD_TYPE="$<CONFIG>")
+target_include_directories(wal-kv-bench PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(wal-kv-bench PRIVATE wal_kv)
+wal_kv_enable_warnings(wal-kv-bench)
