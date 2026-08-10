@@ -38,7 +38,7 @@ public:
     Impl(const std::filesystem::path& path, OpenOptions options)
         : engine_(path, std::move(options)) {}
 
-    detail::v2::DatabaseEngine engine_;
+    detail::DatabaseEngine engine_;
 };
 
 std::unique_ptr<Database> Database::open(const std::filesystem::path& path,

@@ -11,11 +11,11 @@
 #include <string>
 #include <utility>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 std::uint64_t index_entry_bytes(std::string_view key) {
-    return checked_add_u64(key.size(), sizeof(IndexV2::value_type) + 64U, "recovery index bytes");
+    return checked_add_u64(key.size(), sizeof(Index::value_type) + 64U, "recovery index bytes");
 }
 
 ErrorContext segment_context(const SegmentFile& segment, std::uint64_t generation) {
@@ -48,14 +48,14 @@ ErrorContext segment_context(const SegmentFile& segment, std::uint64_t generatio
                        segment_context(segment, generation));
 }
 
-void enforce_index_limits(const RecoveryStateV2& state, const RecoveryLimits& limits) {
+void enforce_index_limits(const RecoveryState& state, const RecoveryLimits& limits) {
     if (state.index.size() > limits.max_live_keys || state.index_bytes > limits.max_index_bytes) {
         throw StorageError(ErrorKind::kResourceExhausted, {},
                            "recovered index exceeds configured resource limit");
     }
 }
 
-void apply_record(RecoveryStateV2& state, ScannedRecord&& record, const RecoveryLimits& limits) {
+void apply_record(RecoveryState& state, ScannedRecord&& record, const RecoveryLimits& limits) {
     const auto existing = state.index.find(record.key);
     if (existing != state.index.end()) {
         if (state.live_value_bytes < existing->second.value_size ||
@@ -70,7 +70,7 @@ void apply_record(RecoveryStateV2& state, ScannedRecord&& record, const Recovery
     }
 
     if (record.header.operation == RecordOperation::kPut) {
-        RecordLocationV2 location;
+        RecordLocation location;
         location.segment_id = record.segment_id;
         location.record_offset = record.record_offset;
         location.record_size = record.header.record_size;
@@ -126,13 +126,13 @@ void validate_scanned_sealed_segment(const SegmentFile& segment, std::uint64_t g
 
 }  // namespace
 
-RecoveryStateV2 recover_generation(const std::shared_ptr<WalGeneration>& generation,
+RecoveryState recover_generation(const std::shared_ptr<WalGeneration>& generation,
                                    const OpenOptions& options, RecoveryClock::time_point deadline) {
     const RecoveryClock::time_point recovery_start = RecoveryClock::now();
     if (!generation || !generation->active) {
         throw StorageError(ErrorKind::kInvalidArgument, {}, "cannot recover null WAL generation");
     }
-    RecoveryStateV2 state;
+    RecoveryState state;
     enforce_recovery_budget(options.recovery_limits, deadline, "WAL recovery");
     enforce_index_limits(state, options.recovery_limits);
     enforce_recovery_budget(options.recovery_limits, deadline, "WAL recovery");
@@ -229,8 +229,8 @@ RecoveryStateV2 recover_generation(const std::shared_ptr<WalGeneration>& generat
                 corruption(*segment, generation->generation,
                            "active segment has an incomplete tail");
             }
-            truncate_file(segment->fd.get(), scan.tail_start, "repair v2 WAL tail");
-            sync_data(segment->fd.get(), "repair v2 WAL tail");
+            truncate_file(segment->fd.get(), scan.tail_start, "repair WAL tail");
+            sync_data(segment->fd.get(), "repair WAL tail");
             state.recovered_tail_bytes = checked_add_u64(state.recovered_tail_bytes,
                                                          scan.tail_bytes, "recovered tail bytes");
         }
@@ -264,4 +264,4 @@ RecoveryStateV2 recover_generation(const std::shared_ptr<WalGeneration>& generat
     return state;
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

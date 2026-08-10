@@ -13,7 +13,7 @@
 #include <optional>
 #include <utility>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 constexpr char kRecordTrailerMagic[4] = {'E', 'N', 'D', '2'};
@@ -85,7 +85,7 @@ std::size_t failpoint_prefix(const EncodedRecordParts& record, std::optional<Fai
 }
 
 ErrorContext record_context(const SegmentFile& segment, std::uint64_t generation,
-                            const RecordLocationV2& location) {
+                            const RecordLocation& location) {
     ErrorContext context;
     context.file = segment.name;
     context.generation = generation;
@@ -95,7 +95,7 @@ ErrorContext record_context(const SegmentFile& segment, std::uint64_t generation
 }
 
 [[noreturn]] void mismatch(const SegmentFile& segment, std::uint64_t generation,
-                           const RecordLocationV2& location, std::string_view field,
+                           const RecordLocation& location, std::string_view field,
                            std::string_view message, std::string expected = {},
                            std::string actual = {}) {
     ErrorContext context = record_context(segment, generation, location);
@@ -110,7 +110,7 @@ ErrorContext record_context(const SegmentFile& segment, std::uint64_t generation
 
 [[noreturn]] void rethrow_with_record_context(const StorageError& error, const SegmentFile& segment,
                                               std::uint64_t generation,
-                                              const RecordLocationV2& location) {
+                                              const RecordLocation& location) {
     ErrorContext context = error.context();
     if (context.file.empty()) {
         context.file = segment.name;
@@ -147,7 +147,7 @@ void append_record(int fd, const EncodedRecordParts& record, std::uint64_t offse
 }
 
 std::string read_put_value(const SegmentFile& segment, std::uint64_t generation,
-                           const RecordLocationV2& location, std::string_view expected_key) {
+                           const RecordLocation& location, std::string_view expected_key) {
     try {
         std::array<std::byte, kRecordHeaderSize> header_bytes{};
         std::size_t completed = 0;
@@ -210,4 +210,4 @@ std::string read_put_value(const SegmentFile& segment, std::uint64_t generation,
     }
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

@@ -27,7 +27,7 @@ namespace wal_kv {
  * 批处理中的所有操作要么全部可见，要么全部不可见。
  * 通过一次 fdatasync 调用实现持久化。
  * 未提交的批处理在崩溃恢复时会被从 BEGIN 标记处截断，
- * 这与旧版 v2 批处理记录的恢复机制完全兼容。
+ * 这与旧版批处理记录的恢复机制完全兼容。
  */
 class WriteBatch final {
 public:

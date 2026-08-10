@@ -12,20 +12,20 @@
 #include <sstream>
 #include <sys/random.h>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 // =========================================================================
 // 1. 魔数常量 - 各类数据块的“文件签名”，用于快速识别和校验
 // =========================================================================
 // 每个魔数都是 4 字节的 ASCII 字符串，就像文件格式的“指纹”
-constexpr char kSegmentMagic[4] = {'W', 'K', 'S', '2'};        // 段文件头："WKS2" (WAL-KV Segment v2)
-constexpr char kFooterMagic[4] = {'W', 'K', 'F', '2'};         // 段文件尾："WKF2" (WAL-KV Footer v2)
-constexpr char kRecordMagic[4] = {'W', 'K', 'R', '2'};         // 记录头：  "WKR2" (WAL-KV Record v2)
+constexpr char kSegmentMagic[4] = {'W', 'K', 'S', '2'};        // 段文件头："WKS2" (WAL-KV Segment)
+constexpr char kFooterMagic[4] = {'W', 'K', 'F', '2'};         // 段文件尾："WKF2" (WAL-KV Footer)
+constexpr char kRecordMagic[4] = {'W', 'K', 'R', '2'};         // 记录头：  "WKR2" (WAL-KV Record)
 constexpr char kRecordTrailerMagic[4] = {'E', 'N', 'D', '2'};  // 记录尾：  "END2"
-constexpr char kManifestMagic[4] = {'W', 'K', 'M', '2'};       // 清单头：  "WKM2" (WAL-KV Manifest v2)
+constexpr char kManifestMagic[4] = {'W', 'K', 'M', '2'};       // 清单头：  "WKM2" (WAL-KV Manifest)
 constexpr char kManifestTrailerMagic[4] = {'M', 'E', 'N', 'D'}; // 清单尾：  "MEND"
-constexpr char kCurrentMagic[4] = {'W', 'K', 'C', '2'};        // CURRENT文件："WKC2" (WAL-KV Current v2)
+constexpr char kCurrentMagic[4] = {'W', 'K', 'C', '2'};        // CURRENT文件："WKC2" (WAL-KV Current)
 
 // =========================================================================
 // 2. 底层编码辅助函数 - 将各种数据类型按小端序写入字节容器
@@ -149,11 +149,11 @@ void validate_feature_flags_for_read(std::uint32_t flags, std::string_view conte
 }
 
 std::uint32_t checked_record_size(std::size_t key_size, std::size_t value_size) {
-    std::size_t size = checked_add_size(kRecordHeaderSize, key_size, "v2 record size");
-    size = checked_add_size(size, value_size, "v2 record size");
-    size = checked_add_size(size, kRecordTrailerSize, "v2 record size");
+    std::size_t size = checked_add_size(kRecordHeaderSize, key_size, "record size");
+    size = checked_add_size(size, value_size, "record size");
+    size = checked_add_size(size, kRecordTrailerSize, "record size");
     if (size > kMaxRecordBytes || size > std::numeric_limits<std::uint32_t>::max()) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "v2 record exceeds format limit");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "record exceeds format limit");
     }
     return static_cast<std::uint32_t>(size);
 }
@@ -225,7 +225,7 @@ std::array<std::byte, kSegmentHeaderSize> encode_segment_header(const SegmentHea
     // 严格校验：数据库 UUID、代数、段 ID、清单修订号都不能为零
     if (uuid_is_zero(header.database) || header.generation == 0U || header.segment_id == 0U ||
         header.created_manifest_revision == 0U) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid v2 segment header identity");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid segment header identity");
     }
     std::array<std::byte, kSegmentHeaderSize> bytes{}; // 全零初始化
     // 按照固定布局写入各字段
@@ -289,7 +289,7 @@ std::array<std::byte, kSegmentFooterSize> encode_segment_footer(const SegmentFoo
         footer.data_end < kSegmentHeaderSize ||
         footer.last_sequence == std::numeric_limits<std::uint64_t>::max() ||
         ((footer.record_count == 0U) != (footer.last_sequence == 0U))) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid v2 segment footer");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid segment footer");
     }
     std::array<std::byte, kSegmentFooterSize> bytes{};
     store_magic(bytes, 0, kFooterMagic);
@@ -348,9 +348,9 @@ std::vector<std::byte> encode_manifest(const Manifest& manifest) {
         manifest.active_segment_id == 0U || manifest.next_segment_id == 0U ||
         manifest.segments.empty() ||
         manifest.segments.size() > std::numeric_limits<std::uint32_t>::max()) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid v2 manifest identity");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid manifest identity");
     }
-    validate_feature_flags_for_write(manifest.feature_flags, "v2 manifest");
+    validate_feature_flags_for_write(manifest.feature_flags, "manifest");
     
     // ===== 第2步：段列表逻辑完整性校验 =====
     std::uint64_t previous_id = 0;
@@ -371,41 +371,41 @@ std::vector<std::byte> encode_manifest(const Manifest& manifest) {
               segment.first_sequence <= previous_sequence ||
               segment.last_sequence < segment.first_sequence))) {
             throw StorageError(ErrorKind::kInvalidArgument, {},
-                               "invalid v2 manifest segment metadata");
+                               "invalid manifest segment metadata");
         }
         // 活动段必须是列表中的最后一项，且状态为未封存
         if (segment.segment_id == manifest.active_segment_id) {
             if (segment.sealed || index + 1U != manifest.segments.size()) {
                 throw StorageError(ErrorKind::kInvalidArgument, {},
-                                   "active v2 manifest segment must be the final unsealed entry");
+                                   "active manifest segment must be the final unsealed entry");
             }
             active_found = true;
         } else if (!segment.sealed) {
             // 非活动段必须是已封存状态
             throw StorageError(ErrorKind::kInvalidArgument, {},
-                               "non-active v2 manifest segment must be sealed");
+                               "non-active manifest segment must be sealed");
         }
         previous_id = segment.segment_id;
         previous_sequence = std::max(previous_sequence, segment.last_sequence);
     }
     if (!active_found || manifest.next_segment_id <= previous_id) {
         throw StorageError(ErrorKind::kInvalidArgument, {},
-                           "invalid v2 manifest active or next segment id");
+                           "invalid manifest active or next segment id");
     }
 
     // ===== 第3步：分配并编码 =====
     // 防止段数量过大导致溢出
     if (manifest.segments.size() > std::numeric_limits<std::size_t>::max() / kManifestEntrySize) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "v2 manifest entries size overflows");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "manifest entries size overflows");
     }
     std::vector<std::byte> bytes;
     const std::size_t entries_size = manifest.segments.size() * kManifestEntrySize;
     std::size_t encoded_size =
-        checked_add_size(kManifestHeaderSize, entries_size, "v2 manifest encoded size");
-    encoded_size = checked_add_size(encoded_size, kManifestTrailerSize, "v2 manifest encoded size");
+        checked_add_size(kManifestHeaderSize, entries_size, "manifest encoded size");
+    encoded_size = checked_add_size(encoded_size, kManifestTrailerSize, "manifest encoded size");
     if (encoded_size > kMaximumManifestBytes) {
         throw StorageError(ErrorKind::kResourceExhausted, {},
-                           "v2 manifest exceeds the supported size limit");
+                           "manifest exceeds the supported size limit");
     }
     bytes.reserve(encoded_size);
     
@@ -622,7 +622,7 @@ EncodedRecordParts encode_record(RecordOperation operation, std::string_view key
         // 操作类型必须在合法范围
         (operation != RecordOperation::kPut && operation != RecordOperation::kDelete &&
          operation != RecordOperation::kBatchBegin && operation != RecordOperation::kBatchCommit)) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid v2 record fields");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid record fields");
     }
     // 批处理序号不能超出总操作数
     if (!control && batch_id != 0U && batch_ordinal >= batch_operation_count) {
@@ -687,7 +687,7 @@ EncodedRecordParts encode_record(RecordOperation operation, std::string_view key
 // =========================================================================
 RecordHeader decode_record_header(const std::array<std::byte, kRecordHeaderSize>& bytes,
                                   std::uint64_t offset) {
-    const std::string context = "v2 WAL record at offset " + std::to_string(offset);
+    const std::string context = "WAL record at offset " + std::to_string(offset);
     
     // 魔数、版本、头部大小检查
     if (!matches_magic(bytes, 0, kRecordMagic)) {
@@ -758,4 +758,4 @@ RecordHeader decode_record_header(const std::array<std::byte, kRecordHeaderSize>
     return header;
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

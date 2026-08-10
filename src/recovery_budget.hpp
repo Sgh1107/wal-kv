@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 using RecoveryClock = std::chrono::steady_clock;
 
@@ -48,4 +48,4 @@ inline void enforce_recovery_budget(const RecoveryLimits& limits,
     }
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

@@ -132,8 +132,8 @@ void check_read_only_does_not_repair_tail() {
     }
     const auto active = wal_kv::test::active_segment(path);
     const std::uint64_t baseline_size = std::filesystem::file_size(active.path);
-    const auto record = wal_kv::detail::v2::encode_record(
-        wal_kv::detail::v2::RecordOperation::kPut, "partial", "value", 2);
+    const auto record = wal_kv::detail::encode_record(
+        wal_kv::detail::RecordOperation::kPut, "partial", "value", 2);
     const auto bytes = wal_kv::test::flatten_record(record);
     wal_kv::detail::UniqueFd fd(::open(active.path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
     wal_kv::test::check(static_cast<bool>(fd), "cannot open read-only fixture");

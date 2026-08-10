@@ -65,11 +65,11 @@ void check_empty_and_stale_temp() {
     {
         auto database = wal_kv::Database::open(path);
         database->compact();
-        wal_kv::test::check(database->stats().wal_bytes == wal_kv::detail::v2::kSegmentHeaderSize,
+        wal_kv::test::check(database->stats().wal_bytes == wal_kv::detail::kSegmentHeaderSize,
                             "empty compact has unexpected structural bytes");
     }
 
-    const auto temporary_wal = path / wal_kv::detail::v2::kCurrentTemporaryFileName;
+    const auto temporary_wal = path / wal_kv::detail::kCurrentTemporaryFileName;
     {
         std::ofstream stale(temporary_wal, std::ios::binary);
         stale << "stale";
@@ -82,7 +82,7 @@ void check_non_regular_stale_temp_is_rejected() {
     wal_kv::test::TempDirectory temporary("compaction-invalid-temp");
     const auto path = temporary.database();
     static_cast<void>(wal_kv::Database::open(path));
-    std::filesystem::create_directory(path / wal_kv::detail::v2::kCurrentTemporaryFileName);
+    std::filesystem::create_directory(path / wal_kv::detail::kCurrentTemporaryFileName);
     wal_kv::test::expect_storage_error(
         wal_kv::ErrorKind::kInvalidArgument,
         [&] { static_cast<void>(wal_kv::Database::open(path)); },
@@ -96,13 +96,13 @@ void check_compaction_recovers_exhausted_sequence() {
 
     const auto active = wal_kv::test::active_segment(path);
     const auto record =
-        wal_kv::detail::v2::encode_record(wal_kv::detail::v2::RecordOperation::kPut, "boundary",
+        wal_kv::detail::encode_record(wal_kv::detail::RecordOperation::kPut, "boundary",
                                           "value", std::numeric_limits<std::uint64_t>::max() - 1U);
     const auto bytes = wal_kv::test::flatten_record(record);
     wal_kv::detail::UniqueFd fd(::open(active.path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
     wal_kv::test::check(static_cast<bool>(fd), "cannot open exhausted-sequence fixture");
     wal_kv::detail::pwrite_all(fd.get(), bytes.data(), bytes.size(),
-                               wal_kv::detail::v2::kSegmentHeaderSize);
+                               wal_kv::detail::kSegmentHeaderSize);
     wal_kv::detail::sync_data(fd.get(), "persist exhausted-sequence fixture");
     fd.reset();
 

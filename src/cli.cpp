@@ -169,8 +169,8 @@ std::string escape_bytes(std::string_view value) {
     return result;
 }
 
-std::string_view operation_name(wal_kv::detail::v2::RecordOperation operation) {
-    using wal_kv::detail::v2::RecordOperation;
+std::string_view operation_name(wal_kv::detail::RecordOperation operation) {
+    using wal_kv::detail::RecordOperation;
     switch (operation) {
         case RecordOperation::kPut:
             return "put";
@@ -205,15 +205,15 @@ void print_stats(const Stats& stats) {
 }
 
 int inspect(const CliOptions& options, bool dump) {
-    wal_kv::detail::v2::InspectionOptions inspection;
+    wal_kv::detail::InspectionOptions inspection;
     inspection.open = options.open;
-    inspection.value_mode = dump ? wal_kv::detail::v2::ScanValueMode::kPreviewValues
-                                 : wal_kv::detail::v2::ScanValueMode::kSkipValues;
+    inspection.value_mode = dump ? wal_kv::detail::ScanValueMode::kPreviewValues
+                                 : wal_kv::detail::ScanValueMode::kSkipValues;
     std::uint64_t ordinal = 0;
-    const auto report = wal_kv::detail::v2::inspect_database(
+    const auto report = wal_kv::detail::inspect_database(
         options.database, inspection,
-        dump ? wal_kv::detail::v2::InspectionVisitor(
-                   [&](const wal_kv::detail::v2::ScannedRecord& record) {
+        dump ? wal_kv::detail::InspectionVisitor(
+                   [&](const wal_kv::detail::ScannedRecord& record) {
                        std::cout << "record=" << ordinal++ << " segment=" << record.segment_id
                                  << " offset=" << record.record_offset
                                  << " sequence=" << record.header.sequence
@@ -233,7 +233,7 @@ int inspect(const CliOptions& options, bool dump) {
                        }
                        std::cout << '\n';
                    })
-             : wal_kv::detail::v2::InspectionVisitor{});
+             : wal_kv::detail::InspectionVisitor{});
     std::cout << (dump ? "dump" : "verify") << " ok"
               << " database_uuid=" << report.identity.database.to_hex()
               << " generation=" << report.identity.generation << " segments=" << report.segments

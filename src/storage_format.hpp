@@ -11,10 +11,10 @@
 #include <string_view>
 #include <vector>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 // =========================================================================
-// 1. 格式常量 - 定义了V2版本磁盘格式的所有“硬编码”规则
+// 1. 格式常量 - 定义了磁盘格式的所有“硬编码”规则
 // =========================================================================
 
 // 当前磁盘格式版本号
@@ -203,4 +203,4 @@ struct EncodedRecordParts {
 [[nodiscard]] RecordHeader decode_record_header(
     const std::array<std::byte, kRecordHeaderSize>& bytes, std::uint64_t offset);
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

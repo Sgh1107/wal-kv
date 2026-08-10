@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 class DatabaseEngine final {
 public:
@@ -31,4 +31,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

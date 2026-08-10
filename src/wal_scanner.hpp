@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 enum class ScanValueMode {
     kSkipValues,
@@ -69,4 +69,4 @@ using PhysicalRecordVisitor = std::function<void(const ScannedRecord&)>;
                                       const RecordVisitor& visitor,
                                       const PhysicalRecordVisitor& physical_visitor = {});
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

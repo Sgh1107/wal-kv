@@ -91,7 +91,7 @@ void check_interrupted_rotation_footer_repair() {
     const auto active = wal_kv::test::active_segment(path);
     wal_kv::detail::UniqueFd fd(::open(active.path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
     wal_kv::test::check(static_cast<bool>(fd), "cannot open footer fixture");
-    const auto footer = wal_kv::detail::v2::encode_segment_footer(
+    const auto footer = wal_kv::detail::encode_segment_footer(
         {active.manifest.database, active.manifest.generation, active.metadata.segment_id,
          baseline_size, 1, 1});
     wal_kv::detail::pwrite_all(fd.get(), footer.data(), footer.size(), baseline_size);
@@ -102,7 +102,7 @@ void check_interrupted_rotation_footer_repair() {
     wal_kv::test::check(reopened->get("stable") == std::optional<std::string>("committed"),
                         "interrupted rotation lost data");
     wal_kv::test::check(
-        reopened->stats().recovered_tail_bytes == wal_kv::detail::v2::kSegmentFooterSize,
+        reopened->stats().recovered_tail_bytes == wal_kv::detail::kSegmentFooterSize,
         "interrupted rotation footer was not repaired");
     wal_kv::test::check(reopened->stats().wal_bytes == baseline_size,
                         "interrupted rotation left footer bytes");
@@ -123,7 +123,7 @@ void check_read_only_rejects_unpublished_footer() {
     const auto active = wal_kv::test::active_segment(path);
     wal_kv::detail::UniqueFd fd(::open(active.path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
     wal_kv::test::check(static_cast<bool>(fd), "cannot open read-only footer fixture");
-    const auto footer = wal_kv::detail::v2::encode_segment_footer(
+    const auto footer = wal_kv::detail::encode_segment_footer(
         {active.manifest.database, active.manifest.generation, active.metadata.segment_id,
          baseline_size, 1, 1});
     wal_kv::detail::pwrite_all(fd.get(), footer.data(), footer.size(), baseline_size);
@@ -155,8 +155,8 @@ void check_orphan_segment_cleanup() {
     wal_kv::test::check(static_cast<bool>(directory), "cannot open rotation directory");
     const auto active = wal_kv::test::active_segment(path);
     const auto orphan_name =
-        wal_kv::detail::v2::segment_file_name(active.manifest.generation, 2);
-    auto orphan = wal_kv::detail::v2::create_segment(
+        wal_kv::detail::segment_file_name(active.manifest.generation, 2);
+    auto orphan = wal_kv::detail::create_segment(
         directory.get(),
         {active.manifest.database, active.manifest.generation, 2,
          active.manifest.revision + 1U, active.manifest.feature_flags});
@@ -179,8 +179,8 @@ void check_rotation_inspection() {
             database->put("key-" + std::to_string(index), std::string(128, 'v'));
         }
     }
-    wal_kv::detail::v2::InspectionOptions options;
-    const auto report = wal_kv::detail::v2::inspect_database(path, options);
+    wal_kv::detail::InspectionOptions options;
+    const auto report = wal_kv::detail::inspect_database(path, options);
     wal_kv::test::check(report.segments >= 2, "inspection did not see rotated segments");
     wal_kv::test::check(report.sealed_segments == report.segments - 1U,
                         "inspection sealed count is wrong");

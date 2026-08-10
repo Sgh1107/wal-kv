@@ -15,7 +15,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 constexpr char kFooterMagic[4] = {'W', 'K', 'F', '2'};
@@ -284,7 +284,7 @@ ScanResult scan_segment(int fd, std::uint64_t segment_id, std::uint64_t start_of
                         const RecordVisitor& visitor,
                         const PhysicalRecordVisitor& physical_visitor) {
     if (segment_id == 0U || start_offset < kSegmentHeaderSize || !visitor) {
-        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid v2 scanner arguments");
+        throw StorageError(ErrorKind::kInvalidArgument, {}, "invalid scanner arguments");
     }
     BufferedReader reader(fd, segment_id, start_offset, data_limit, options.buffer_bytes,
                           options.limits);
@@ -368,7 +368,7 @@ ScanResult scan_segment(int fd, std::uint64_t segment_id, std::uint64_t start_of
         record.record_offset = record_offset;
         record.physical_ordinal = physical_ordinal;
         record.value_offset =
-            checked_add_u64(record_offset, kRecordHeaderSize + header.key_size, "v2 value offset");
+            checked_add_u64(record_offset, kRecordHeaderSize + header.key_size, "value offset");
         if (read_payload(reader, header.key_size, &record.key, record_checksum, batch_checksum) !=
             header.key_size) {
             if (options.sealed) {
@@ -533,4 +533,4 @@ ScanResult scan_segment(int fd, std::uint64_t segment_id, std::uint64_t start_of
     return result;
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

@@ -75,32 +75,32 @@ inline std::vector<std::byte> read_file(const std::filesystem::path& path) {
 
 struct ActiveSegmentFixture {
     std::filesystem::path path;
-    detail::v2::Manifest manifest;
-    detail::v2::ManifestSegment metadata;
+    detail::Manifest manifest;
+    detail::ManifestSegment metadata;
 };
 
 inline ActiveSegmentFixture active_segment(const std::filesystem::path& database) {
-    const std::vector<std::byte> current_file = read_file(database / detail::v2::kCurrentFileName);
-    check(current_file.size() == detail::v2::kCurrentSize, "CURRENT has the wrong size");
-    std::array<std::byte, detail::v2::kCurrentSize> current_bytes{};
+    const std::vector<std::byte> current_file = read_file(database / detail::kCurrentFileName);
+    check(current_file.size() == detail::kCurrentSize, "CURRENT has the wrong size");
+    std::array<std::byte, detail::kCurrentSize> current_bytes{};
     std::copy(current_file.begin(), current_file.end(), current_bytes.begin());
-    const detail::v2::CurrentPointer current =
-        detail::v2::decode_current(current_bytes, "test CURRENT");
-    const std::string manifest_name = detail::v2::manifest_file_name(current.manifest_revision);
-    detail::v2::Manifest manifest =
-        detail::v2::decode_manifest(read_file(database / manifest_name), "test manifest");
+    const detail::CurrentPointer current =
+        detail::decode_current(current_bytes, "test CURRENT");
+    const std::string manifest_name = detail::manifest_file_name(current.manifest_revision);
+    detail::Manifest manifest =
+        detail::decode_manifest(read_file(database / manifest_name), "test manifest");
     const auto entry = std::find_if(
         manifest.segments.begin(), manifest.segments.end(),
         [&](const auto& segment) { return segment.segment_id == manifest.active_segment_id; });
     check(entry != manifest.segments.end(), "manifest has no active segment");
     ActiveSegmentFixture fixture;
-    fixture.path = database / detail::v2::segment_file_name(manifest.generation, entry->segment_id);
+    fixture.path = database / detail::segment_file_name(manifest.generation, entry->segment_id);
     fixture.metadata = *entry;
     fixture.manifest = std::move(manifest);
     return fixture;
 }
 
-inline std::vector<std::byte> flatten_record(const detail::v2::EncodedRecordParts& record) {
+inline std::vector<std::byte> flatten_record(const detail::EncodedRecordParts& record) {
     std::vector<std::byte> bytes;
     bytes.reserve(record.size());
     for (const detail::IoSlice& slice : record.slices()) {

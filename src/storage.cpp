@@ -29,7 +29,7 @@
 #endif
 #endif
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 constexpr char kManifestTemporarySuffix[] = ".tmp";
@@ -65,7 +65,7 @@ void validate_open_options(const OpenOptions& options) {
         options.recovery_limits.max_batch_operations > std::numeric_limits<std::uint32_t>::max() ||
         options.recovery_limits.max_batch_bytes == 0U ||
         options.recovery_limits.max_recovery_time.count() < 0) {
-        invalid_option("recovery limits are outside the v2 format range");
+        invalid_option("recovery limits are outside the supported format range");
     }
 }
 
@@ -99,7 +99,7 @@ bool is_manifest_name(std::string_view name) noexcept {
     return name.size() == kBaseSize || name.substr(kBaseSize) == ".tmp";
 }
 
-bool is_v2_staging_name(std::string_view name) noexcept {
+bool is_staging_name(std::string_view name) noexcept {
     constexpr std::string_view kHintPrefix = "HINT-";
     constexpr std::size_t kHintSize = kHintPrefix.size() + 20U;
     const bool hint = (name.size() == kHintSize || name.size() == kHintSize + 4U) &&
@@ -110,7 +110,7 @@ bool is_v2_staging_name(std::string_view name) noexcept {
            hint;
 }
 
-bool is_finalized_v2_artifact(std::string_view name) noexcept {
+bool is_finalized_artifact(std::string_view name) noexcept {
     constexpr std::string_view kHintPrefix = "HINT-";
     constexpr std::size_t kHintSize = kHintPrefix.size() + 20U;
     constexpr std::size_t kSegmentSize = 47U;
@@ -404,35 +404,35 @@ void visit_directory_entries(int directory_fd, std::string_view context, Visitor
     }
 }
 
-bool has_finalized_v2_artifacts(int directory_fd) {
+bool has_finalized_artifacts(int directory_fd) {
     bool found = false;
-    visit_directory_entries(directory_fd, "v2 artifact detection", [&](std::string_view name) {
-        found = found || is_finalized_v2_artifact(name);
+    visit_directory_entries(directory_fd, "artifact detection", [&](std::string_view name) {
+        found = found || is_finalized_artifact(name);
     });
     return found;
 }
 
-void cleanup_v2_files(int directory_fd, const std::unordered_set<std::string>& keep) {
-    visit_directory_entries(directory_fd, "v2 cleanup", [&](std::string_view name) {
+void cleanup_staging_files(int directory_fd, const std::unordered_set<std::string>& keep) {
+    visit_directory_entries(directory_fd, "staging cleanup", [&](std::string_view name) {
         const std::string owned_name(name);
-        if (keep.find(owned_name) == keep.end() && is_v2_staging_name(name)) {
+        if (keep.find(owned_name) == keep.end() && is_staging_name(name)) {
             unlinkat_if_exists(directory_fd, owned_name);
         }
     });
 }
 
-void cleanup_v2_temporary_files(int directory_fd) {
-    visit_directory_entries(directory_fd, "temporary v2 cleanup", [&](std::string_view name) {
+void cleanup_temporary_files(int directory_fd) {
+    visit_directory_entries(directory_fd, "temporary file cleanup", [&](std::string_view name) {
         if (name == kCurrentTemporaryFileName ||
             (name.size() > 4U && name.substr(name.size() - 4U) == ".tmp" &&
-             is_v2_staging_name(name))) {
+             is_staging_name(name))) {
             unlinkat_if_exists(directory_fd, std::string(name));
         }
     });
 }
 
 void refuse_ambiguous_missing_current(int directory_fd) {
-    if (has_finalized_v2_artifacts(directory_fd)) {
+    if (has_finalized_artifacts(directory_fd)) {
         throw StorageError(ErrorKind::kCorruption, {},
                            "CURRENT is missing while durable storage artifacts exist; "
                            "refusing to create an empty database");
@@ -517,7 +517,7 @@ OpenedStorage create_initial_storage(UniqueFd directory_fd, UniqueFd lock_fd,
     sync_data(segment->fd.get(), "create initial WAL segment");
     enforce_recovery_budget(options.recovery_limits, deadline, "database creation");
     publish_manifest(directory_fd.get(), manifest);
-    sync_directory(directory_fd.get(), "create v2 database");
+    sync_directory(directory_fd.get(), "create database");
     enforce_recovery_budget(options.recovery_limits, deadline, "database creation");
 
     auto generation = std::make_shared<WalGeneration>();
@@ -534,14 +534,14 @@ OpenedStorage create_initial_storage(UniqueFd directory_fd, UniqueFd lock_fd,
 OpenedStorage open_existing_storage(UniqueFd directory_fd, UniqueFd lock_fd,
                                     const OpenOptions& options, bool read_only,
                                     RecoveryClock::time_point deadline) {
-    enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage open");
+    enforce_recovery_budget(options.recovery_limits, deadline, "storage open");
     const auto current_bytes = read_fixed_file<kCurrentSize>(directory_fd.get(), kCurrentFileName);
     const CurrentPointer current = decode_current(current_bytes, kCurrentFileName);
-    enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage open");
+    enforce_recovery_budget(options.recovery_limits, deadline, "storage open");
     const std::vector<std::byte> manifest_bytes =
         read_manifest_file(directory_fd.get(), current.manifest_revision);
     const Manifest manifest = decode_manifest(manifest_bytes, "active manifest");
-    enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage open");
+    enforce_recovery_budget(options.recovery_limits, deadline, "storage open");
     if (manifest.database != current.database || manifest.revision != current.manifest_revision ||
         manifest.feature_flags != current.feature_flags) {
         throw StorageError(ErrorKind::kCorruption, {},
@@ -557,7 +557,7 @@ OpenedStorage open_existing_storage(UniqueFd directory_fd, UniqueFd lock_fd,
     std::uint64_t total_bytes = 0;
     std::uint64_t previous_sequence = 0;
     for (const ManifestSegment& metadata : manifest.segments) {
-        enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage open");
+        enforce_recovery_budget(options.recovery_limits, deadline, "storage open");
         if (metadata.record_count != 0U && metadata.first_sequence <= previous_sequence) {
             throw StorageError(ErrorKind::kCorruption, {},
                                "manifest segment sequence ranges overlap");
@@ -577,15 +577,15 @@ OpenedStorage open_existing_storage(UniqueFd directory_fd, UniqueFd lock_fd,
         throw StorageError(ErrorKind::kCorruption, {}, "active WAL segment is missing");
     }
     if (!read_only) {
-        enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage cleanup");
+        enforce_recovery_budget(options.recovery_limits, deadline, "storage cleanup");
         std::unordered_set<std::string> keep;
         keep.insert(kCurrentFileName);
         keep.insert(manifest_file_name(manifest.revision));
         for (const auto& segment : generation->segments) {
             keep.insert(segment->name);
         }
-        cleanup_v2_files(directory_fd.get(), keep);
-        enforce_recovery_budget(options.recovery_limits, deadline, "v2 storage cleanup");
+        cleanup_staging_files(directory_fd.get(), keep);
+        enforce_recovery_budget(options.recovery_limits, deadline, "storage cleanup");
     }
     return {std::move(directory_fd), std::move(lock_fd), std::move(generation)};
 }
@@ -621,7 +621,7 @@ OpenedStorage open_or_create_storage(const std::filesystem::path& path, const Op
                            "database does not contain CURRENT");
     }
     refuse_ambiguous_missing_current(directory.get());
-    cleanup_v2_temporary_files(directory.get());
+    cleanup_temporary_files(directory.get());
     enforce_recovery_budget(options.recovery_limits, deadline, "database creation");
     return create_initial_storage(std::move(directory), std::move(lock), options, deadline);
 }
@@ -781,4 +781,4 @@ bool legacy_v1_wal_exists(int directory_fd) {
     throw_errno(ErrorKind::kIo, "probe legacy data.wal");
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

@@ -7,10 +7,10 @@
 #include <cstdint>
 #include <memory>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
-struct RecoveryStateV2 {
-    IndexV2 index;
+struct RecoveryState {
+    Index index;
     std::uint64_t wal_bytes = 0;
     std::uint64_t wal_records = 0;
     std::uint64_t physical_records = 0;
@@ -26,8 +26,8 @@ struct RecoveryStateV2 {
     bool sequence_exhausted = false;
 };
 
-[[nodiscard]] RecoveryStateV2 recover_generation(const std::shared_ptr<WalGeneration>& generation,
+[[nodiscard]] RecoveryState recover_generation(const std::shared_ptr<WalGeneration>& generation,
                                                  const OpenOptions& options,
                                                  RecoveryClock::time_point deadline);
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 struct OpenedStorage {
     UniqueFd directory_fd;
@@ -49,4 +49,4 @@ void remove_storage_file_noexcept(int directory_fd, const std::string& name) noe
 
 [[nodiscard]] bool legacy_v1_wal_exists(int directory_fd);
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

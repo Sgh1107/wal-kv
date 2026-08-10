@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <functional>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 struct InspectionReport {
     DatabaseIdentity identity;
@@ -37,4 +37,4 @@ using InspectionVisitor = std::function<void(const ScannedRecord&)>;
                                                 const InspectionOptions& options,
                                                 const InspectionVisitor& visitor = {});
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

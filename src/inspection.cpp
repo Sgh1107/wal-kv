@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 ErrorContext segment_context(const SegmentFile& segment, std::uint64_t generation) {
@@ -133,4 +133,4 @@ InspectionReport inspect_database(const std::filesystem::path& path,
     return report;
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

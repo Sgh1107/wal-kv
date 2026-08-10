@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 GenerationBuilder::GenerationBuilder(int directory_fd, DatabaseUuid database,
                                      std::uint64_t generation, std::uint64_t manifest_revision,
@@ -84,7 +84,7 @@ void GenerationBuilder::put(std::string_view key, std::string_view value) {
         built_.live_value_bytes -= existing->second.value_size;
         built_.live_record_bytes -= existing->second.record_size;
     }
-    RecordLocationV2 location;
+    RecordLocation location;
     location.segment_id = active_->metadata.segment_id;
     location.record_offset = offset;
     location.record_size = encoded.size();
@@ -111,4 +111,4 @@ BuiltGeneration GenerationBuilder::finish() {
     return std::move(built_);
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

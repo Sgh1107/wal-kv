@@ -6,12 +6,12 @@
 #include <string>
 #include <string_view>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 void append_record(int fd, const EncodedRecordParts& record, std::uint64_t offset);
 
 [[nodiscard]] std::string read_put_value(const SegmentFile& segment, std::uint64_t generation,
-                                         const RecordLocationV2& location,
+                                         const RecordLocation& location,
                                          std::string_view expected_key);
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

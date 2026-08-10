@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 struct FileIdentity {
     std::uint64_t device = 0;
@@ -38,7 +38,7 @@ struct WalGeneration {
     }
 };
 
-struct RecordLocationV2 {
+struct RecordLocation {
     std::uint64_t segment_id = 0;
     std::uint64_t record_offset = 0;
     std::uint32_t record_size = 0;
@@ -47,6 +47,6 @@ struct RecordLocationV2 {
     std::uint64_t sequence = 0;
 };
 
-using IndexV2 = std::unordered_map<std::string, RecordLocationV2>;
+using Index = std::unordered_map<std::string, RecordLocation>;
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

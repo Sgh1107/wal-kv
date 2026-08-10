@@ -6,11 +6,11 @@
 #include <memory>
 #include <string_view>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 
 struct BuiltGeneration {
     std::shared_ptr<WalGeneration> generation;
-    IndexV2 index;
+    Index index;
     std::uint64_t wal_bytes = 0;
     std::uint64_t wal_records = 0;
     std::uint64_t physical_records = 0;
@@ -43,4 +43,4 @@ private:
     bool released_ = false;
 };
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

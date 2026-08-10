@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-namespace wal_kv::detail::v2 {
+namespace wal_kv::detail {
 namespace {
 
 [[noreturn]] void invalid(std::string_view message) {
@@ -49,11 +49,11 @@ void validate_key(std::string_view key) {
 // deletion decided by the last operation that touches the key.
 struct BatchTouch {
     std::string key;
-    RecordLocationV2 committed;
+    RecordLocation committed;
     bool existed = false;
     bool placeholder = false;
     bool final_put = false;
-    RecordLocationV2 final_location;
+    RecordLocation final_location;
 };
 
 // Everything needed to atomically publish a batch after its single
@@ -75,7 +75,7 @@ struct BatchPublication {
 
 struct Bootstrap {
     OpenedStorage storage;
-    RecoveryStateV2 recovery;
+    RecoveryState recovery;
 };
 
 Bootstrap bootstrap_database(const std::filesystem::path& path, const OpenOptions& options) {
@@ -113,7 +113,7 @@ public:
         validate_key(key);
         const std::string lookup_key(key);
         std::shared_ptr<SegmentFile> segment;
-        RecordLocationV2 location;
+        RecordLocation location;
         std::uint64_t generation = 0;
         {
             std::shared_lock lock(state_mutex_);
@@ -179,7 +179,7 @@ public:
                                "database was opened read-only");
         }
 
-        std::vector<const IndexV2::value_type*> ordered;  // writer_mutex_ keeps nodes stable.
+        std::vector<const Index::value_type*> ordered;  // writer_mutex_ keeps nodes stable.
         std::shared_ptr<WalGeneration> source_generation;
         {
             std::shared_lock state_lock(state_mutex_);
@@ -321,7 +321,7 @@ private:
     };
 
     struct Publication {
-        RecordLocationV2 location;
+        RecordLocation location;
         std::uint64_t live_value_bytes = 0;
         std::uint64_t live_record_bytes = 0;
         std::uint64_t wal_bytes = 0;
@@ -429,7 +429,7 @@ private:
                 add_counter(plan.live_record_bytes, encoded.size(), "live record bytes");
             if (existing == index_.end()) {
                 index_.reserve(checked_add_size(index_.size(), 1, "index publication reserve"));
-                plan.placeholder = index_.try_emplace(key, RecordLocationV2{}).second;
+                plan.placeholder = index_.try_emplace(key, RecordLocation{}).second;
                 if (!plan.placeholder) {
                     poisoned_.store(true, std::memory_order_release);
                     throw StorageError(ErrorKind::kCorruption, {},
@@ -477,7 +477,7 @@ private:
             append_record(runtime_.generation->active->fd.get(), encoded,
                           plan.location.record_offset);
             hit_failpoint(Failpoint::kWriteBeforeFdatasync);
-            sync_data(runtime_.generation->active->fd.get(), "commit v2 WAL record");
+            sync_data(runtime_.generation->active->fd.get(), "commit WAL record");
             hit_failpoint(Failpoint::kWriteAfterFdatasync);
 
             hit_failpoint(Failpoint::kWriteBeforeIndexApply);
@@ -643,7 +643,7 @@ private:
                 }
             }
             hit_failpoint(Failpoint::kBatchBeforeFdatasync);
-            sync_data(active.fd.get(), "commit v2 WAL batch");
+            sync_data(active.fd.get(), "commit WAL batch");
             hit_failpoint(Failpoint::kBatchAfterFdatasync);
 
             hit_failpoint(Failpoint::kBatchBeforeIndexApply);
@@ -765,7 +765,7 @@ private:
                     if (!entry.is_delete) {
                         if (!item.placeholder && !item.existed) {
                             const bool inserted =
-                                index_.try_emplace(entry.key, RecordLocationV2{}).second;
+                                index_.try_emplace(entry.key, RecordLocation{}).second;
                             if (!inserted) {
                                 poisoned_.store(true, std::memory_order_release);
                                 throw StorageError(ErrorKind::kCorruption, {},
@@ -774,7 +774,7 @@ private:
                             item.placeholder = true;
                             plan.placeholders.push_back(entry.key);
                         }
-                        RecordLocationV2 location;
+                        RecordLocation location;
                         location.segment_id = active.metadata.segment_id;
                         location.record_offset = op_offsets[index];
                         location.record_size = records[index + 1U].size();
@@ -940,7 +940,7 @@ private:
     OpenOptions options_;
 
     mutable std::shared_mutex state_mutex_;
-    IndexV2 index_;
+    Index index_;
     std::shared_ptr<WalGeneration> generation_;
     Stats stats_;
     mutable std::atomic<bool> read_failure_{false};
@@ -984,4 +984,4 @@ Stats DatabaseEngine::stats() const {
     return impl_->stats();
 }
 
-}  // namespace wal_kv::detail::v2
+}  // namespace wal_kv::detail

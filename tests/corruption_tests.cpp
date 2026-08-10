@@ -21,10 +21,10 @@ void replace_active_records(const std::filesystem::path& path,
     const auto active = wal_kv::test::active_segment(path);
     wal_kv::detail::UniqueFd fd(::open(active.path.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW));
     wal_kv::test::check(static_cast<bool>(fd), "cannot replace WAL fixture");
-    wal_kv::detail::truncate_file(fd.get(), wal_kv::detail::v2::kSegmentHeaderSize,
+    wal_kv::detail::truncate_file(fd.get(), wal_kv::detail::kSegmentHeaderSize,
                                   "reset active segment fixture");
     wal_kv::detail::pwrite_all(fd.get(), bytes.data(), bytes.size(),
-                               wal_kv::detail::v2::kSegmentHeaderSize);
+                               wal_kv::detail::kSegmentHeaderSize);
     wal_kv::detail::sync_data(fd.get(), "persist corruption fixture");
 }
 
@@ -38,16 +38,16 @@ void expect_open_error(const std::vector<std::byte>& bytes, wal_kv::ErrorKind ki
 }
 
 void check_crc_corruption() {
-    const auto encoded = wal_kv::detail::v2::encode_record(
-        wal_kv::detail::v2::RecordOperation::kPut, "key", "value", 1);
+    const auto encoded = wal_kv::detail::encode_record(
+        wal_kv::detail::RecordOperation::kPut, "key", "value", 1);
     auto record = wal_kv::test::flatten_record(encoded);
-    record[record.size() - wal_kv::detail::v2::kRecordTrailerSize] ^= std::byte{0x80};
+    record[record.size() - wal_kv::detail::kRecordTrailerSize] ^= std::byte{0x80};
     expect_open_error(record, wal_kv::ErrorKind::kCorruption, "CRC mismatch");
 }
 
 void check_header_corruption() {
-    const auto encoded = wal_kv::detail::v2::encode_record(
-        wal_kv::detail::v2::RecordOperation::kPut, "key", "value", 1);
+    const auto encoded = wal_kv::detail::encode_record(
+        wal_kv::detail::RecordOperation::kPut, "key", "value", 1);
     auto version = wal_kv::test::flatten_record(encoded);
     version[4] = std::byte{3};
     expect_open_error(version, wal_kv::ErrorKind::kUnsupportedFormat, "unsupported version");
@@ -56,14 +56,14 @@ void check_header_corruption() {
     operation[20] = std::byte{99};
     expect_open_error(operation, wal_kv::ErrorKind::kCorruption, "invalid operation");
 
-    std::vector<std::byte> bad_magic(wal_kv::detail::v2::kRecordHeaderSize, std::byte{0});
+    std::vector<std::byte> bad_magic(wal_kv::detail::kRecordHeaderSize, std::byte{0});
     expect_open_error(bad_magic, wal_kv::ErrorKind::kCorruption, "full invalid trailing header");
 }
 
 void check_sequence_regression() {
-    const auto first = wal_kv::detail::v2::encode_record(wal_kv::detail::v2::RecordOperation::kPut,
+    const auto first = wal_kv::detail::encode_record(wal_kv::detail::RecordOperation::kPut,
                                                          "first", "1", 1);
-    const auto second = wal_kv::detail::v2::encode_record(wal_kv::detail::v2::RecordOperation::kPut,
+    const auto second = wal_kv::detail::encode_record(wal_kv::detail::RecordOperation::kPut,
                                                           "second", "2", 1);
     std::vector<std::byte> bytes = wal_kv::test::flatten_record(first);
     const std::vector<std::byte> second_bytes = wal_kv::test::flatten_record(second);
