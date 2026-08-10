@@ -158,6 +158,12 @@ public:
         return write_one(RecordOperation::kPut, key, value).operation;
     }
 
+    // Public entry point for atomic batch commits; the implementation lives
+    // with the other write-path helpers in the private section.
+    OperationId write_batch(const wal_kv::WriteBatch& batch) {
+        return write_batch_impl(batch);
+    }
+
     EraseResult erase(std::string_view key) {
         validate_key(key);
         const WriteResult result = write_one(RecordOperation::kDelete, key, {});
@@ -524,7 +530,7 @@ private:
                 plan.existed};
     }
 
-    OperationId write_batch(const wal_kv::WriteBatch& batch) {
+    OperationId write_batch_impl(const wal_kv::WriteBatch& batch) {
         std::unique_lock writer_lock(writer_mutex_);
         ensure_writable();
         const std::vector<wal_kv::WriteBatch::Entry>& entries = batch.entries();
