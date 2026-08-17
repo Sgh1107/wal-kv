@@ -44,35 +44,37 @@ void validate_key(std::string_view key) {
     }
 }
 
-// One key touched by a batch: the committed entry it replaces (if any), the
-// placeholder reserved before any file I/O, and the final location or
-// deletion decided by the last operation that touches the key.
+// 记录一个键在批量操作中的完整生命周期，从旧值到新值再到最终状态
 struct BatchTouch {
-    std::string key;
-    RecordLocation committed;
-    bool existed = false;
-    bool placeholder = false;
-    bool final_put = false;
-    RecordLocation final_location;
+    std::string key;                        // 操作的键名
+    RecordLocation committed;               // 已提交的旧记录位置（如果存在）
+    bool existed = false;                   // 该键之前是否存在
+    bool placeholder = false;               // 是否占位（文件I/O前的预留空间）
+    bool final_put = false;                 // 最终操作是put还是delete
+    RecordLocation final_location;          // 新数据最终存储位置
 };
 
 // Everything needed to atomically publish a batch after its single
 // fdatasync: the final index writes, the placeholder rollback list, and the
 // exact stats deltas. No allocation happens in the apply phase, so a crash or
 // failure after sync always leaves the on-disk WAL as the source of truth.
+// 包含一次fsync后需要原子应用的所有信息，确保崩溃后能完全恢复
 struct BatchPublication {
-    std::vector<BatchTouch> touches;
-    std::vector<std::string> placeholders;
-    std::uint64_t data_end = 0;
-    std::uint64_t record_count = 0;
-    std::uint64_t wal_bytes = 0;
-    std::uint64_t wal_records = 0;
-    std::uint64_t physical_records = 0;
-    std::uint64_t tombstones = 0;
-    std::uint64_t live_value_bytes = 0;
-    std::uint64_t live_record_bytes = 0;
+    std::vector<BatchTouch> touches;        // 本次批次修改的所有键
+    std::vector<std::string> placeholders;  // 需要回滚的占位符列表
+    std::uint64_t data_end = 0;             // 数据文件新结尾位置
+    std::uint64_t record_count = 0;         // 本次批次记录数
+    
+    // 统计信息（用于更新Stats）
+    std::uint64_t wal_bytes = 0;            // WAL写入字节数
+    std::uint64_t wal_records = 0;          // WAL记录条数
+    std::uint64_t physical_records = 0;     // 物理记录数（含冗余）
+    std::uint64_t tombstones = 0;           // 删除标记数
+    std::uint64_t live_value_bytes = 0;     // 有效数据字节数
+    std::uint64_t live_record_bytes = 0;    // 有效记录字节数
 };
 
+// 数据库启动时，从磁盘恢复状态
 struct Bootstrap {
     OpenedStorage storage;
     RecoveryState recovery;
@@ -170,7 +172,9 @@ public:
         return {result.operation, result.existed};
     }
 
+    // 压缩算法
     void compact() {
+        // 获取互斥锁（阻止并发compaction和写入）
         std::unique_lock compaction_lock(compaction_mutex_);
         std::unique_lock writer_lock(writer_mutex_);
         ensure_readable();
@@ -182,19 +186,18 @@ public:
         std::vector<const Index::value_type*> ordered;  // writer_mutex_ keeps nodes stable.
         std::shared_ptr<WalGeneration> source_generation;
         {
-            std::shared_lock state_lock(state_mutex_);
+            std::shared_lock state_lock(state_mutex_);  // ① 获取共享读锁
             source_generation = generation_;
-            ordered.reserve(index_.size());
             for (const auto& entry : index_) {
-                ordered.push_back(&entry);
+                ordered.push_back(&entry);  // ② 收集所有有效键的指针
             }
-        }
+        }  // ③ 离开作用域，自动释放读锁
         if (source_generation->generation == std::numeric_limits<std::uint64_t>::max() ||
             source_generation->manifest_revision == std::numeric_limits<std::uint64_t>::max()) {
             throw StorageError(ErrorKind::kSequenceExhausted, {},
                                "database generation or manifest revision is exhausted");
         }
-
+        // 按sequence排序（保持写入顺序）
         std::sort(ordered.begin(), ordered.end(), [](const auto* left, const auto* right) {
             if (left->second.sequence != right->second.sequence) {
                 return left->second.sequence < right->second.sequence;
@@ -212,6 +215,8 @@ public:
                                       new_generation, new_revision,
                                       source_generation->feature_flags);
             hit_failpoint(Failpoint::kCompactAfterTemporaryCreate);
+            
+            // 拷贝所有有效数据到新generation
             for (const auto* entry : ordered) {
                 const auto segment = source_generation->segment(entry->second.segment_id);
                 if (!segment) {
@@ -223,6 +228,7 @@ public:
                     if (options_.strict_path_resolution) {
                         validate_file_identity(directory_fd_.get(), *segment, segment->name);
                     }
+                    // 写入新的generation
                     builder.put(entry->first,
                                 read_put_value(*segment, source_generation->generation,
                                                entry->second, entry->first));
@@ -239,6 +245,8 @@ public:
             BuiltGeneration built = builder.finish();
             compacted = built.generation;
             hit_failpoint(Failpoint::kCompactAfterTemporaryFdatasync);
+
+            // 发布新manifest（原子操作）
             Manifest manifest = manifest_for_generation(*compacted);
             hit_failpoint(Failpoint::kCompactBeforeRename);
             publish_manifest(directory_fd_.get(), manifest, false);
@@ -263,11 +271,11 @@ public:
                                                    "compaction fdatasync count");
             {
                 std::unique_lock state_lock(state_mutex_);
-                index_.swap(built.index);
-                generation_ = compacted;
+                index_.swap(built.index);       // 替换索引
+                generation_ = compacted;        // 切换到新generation
                 refresh_stats_locked();
             }
-
+            // 删除旧generation文件
             remove_obsolete_generation_files(directory_fd_.get(), *source_generation);
             try {
                 sync_directory(directory_fd_.get(), "remove obsolete WAL generation");
@@ -277,6 +285,7 @@ public:
             if (current_published) {
                 poisoned_.store(true, std::memory_order_release);
             } else if (compacted) {
+                // 删除旧generation文件
                 remove_obsolete_generation_files(directory_fd_.get(), *compacted);
             }
             throw;
@@ -473,6 +482,7 @@ private:
                     throw;
                 }
             }
+            // 写入WAL + fsync（持久化）
             append_attempted = true;
             append_record(runtime_.generation->active->fd.get(), encoded,
                           plan.location.record_offset);
@@ -481,6 +491,7 @@ private:
             hit_failpoint(Failpoint::kWriteAfterFdatasync);
 
             hit_failpoint(Failpoint::kWriteBeforeIndexApply);
+            // 应用索引（原子操作）
             {
                 std::unique_lock state_lock(state_mutex_);
                 if (operation == RecordOperation::kPut) {
@@ -525,11 +536,13 @@ private:
             }
             throw;
         }
+        // 如果segment满了，轮转
         maybe_rotate_active_segment();
         return {{runtime_.generation->database, runtime_.generation->generation, sequence},
                 plan.existed};
     }
 
+    // 多条写入 BEGIN + Ops + COMMIT
     OperationId write_batch_impl(const wal_kv::WriteBatch& batch) {
         std::unique_lock writer_lock(writer_mutex_);
         ensure_writable();
@@ -843,6 +856,16 @@ private:
         }
     }
 
+    // 当当前WAL段写满时，自动切换到新段，类似于日志文件的"滚动"机制
+    /**
+    @brief 为什么要轮转？
+    目的	说明
+    控制文件大小	防止单个WAL文件无限增长
+    加速恢复	崩溃恢复时只需扫描最新段，而不是整个数据库
+    支持并发	封存段可被读取，同时新段继续写入
+    便于归档	封存段可独立备份或删除
+    空间回收	配合compaction删除过期段
+    */
     void maybe_rotate_active_segment() {
         if (options_.max_segment_bytes == 0U) {
             return;
@@ -863,9 +886,7 @@ private:
         const std::string new_segment_name =
             segment_file_name(runtime_.generation->generation, new_segment_id);
 
-        // A previous crash may have left an unpublished segment or manifest
-        // with the same ids; remove them first so the atomic publication never
-        // reuses an existing revision.
+        // 之前崩溃可能遗留下未发布的segment/manifest
         remove_unpublished_revision_files(directory_fd_.get(), new_revision);
         remove_unpublished_storage_file(directory_fd_.get(), new_segment_name);
 
@@ -875,10 +896,11 @@ private:
             // 1) Seal the full active segment with its footer. A crash before
             // the manifest publish is repaired by recovery, which truncates
             // the unpublished footer and removes the orphaned segment file.
+            // 1. 封存旧段
             seal_segment(runtime_.generation->database, runtime_.generation->generation, active);
             hit_failpoint(Failpoint::kRotateAfterFooterSync);
 
-            // 2) Create and stabilize the next active segment.
+            // 2. 创建新段
             next = create_segment(
                 directory_fd_.get(),
                 {runtime_.generation->database, runtime_.generation->generation,
@@ -892,8 +914,7 @@ private:
                 runtime_.generation->manifest_revision = new_revision;
             }
 
-            // 3) Atomically publish the new topology: sealed old segment plus
-            // the new empty active segment.
+            // 3. 发布新清单
             const Manifest manifest = manifest_for_generation(*runtime_.generation);
             publish_manifest(directory_fd_.get(), manifest);
             manifest_published = true;
