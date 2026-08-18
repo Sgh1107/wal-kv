@@ -10,16 +10,36 @@
 #include <string>
 #include <utility>
 
+/**
+// 压缩时使用
+GenerationBuilder builder(fd, db_uuid, 2, 1);
+
+// 添加3个有效键值对
+builder.put("alpha", "one");   // sequence=1
+builder.put("beta", "two");    // sequence=2
+builder.put("gamma", "three"); // sequence=3
+
+BuiltGeneration result = builder.finish();
+
+// result 包含：
+// - generation: Generation 2
+// - index: {alpha→位置, beta→位置, gamma→位置}
+// - wal_bytes: 总字节数
+// - live_value_bytes: "one"+"two"+"three" 的大小
+// - last_sequence: 3
+ */
+
 namespace wal_kv::detail {
 
 GenerationBuilder::GenerationBuilder(int directory_fd, DatabaseUuid database,
                                      std::uint64_t generation, std::uint64_t manifest_revision,
-                                     std::uint32_t feature_flags)
-    : directory_fd_(directory_fd) {
+                                     std::uint32_t feature_flags) : directory_fd_(directory_fd) 
+{
     if (generation == 0U || manifest_revision == 0U) {
         throw StorageError(ErrorKind::kInvalidArgument, {},
                            "invalid generation builder configuration");
     }
+    // 创建 WalGeneration 对象
     built_.generation = std::make_shared<WalGeneration>();
     built_.generation->database = database;
     built_.generation->generation = generation;
@@ -50,7 +70,8 @@ GenerationBuilder::~GenerationBuilder() noexcept {
     }
 }
 
-std::uint64_t GenerationBuilder::append_record_parts(EncodedRecordParts& encoded) {
+std::uint64_t GenerationBuilder::append_record_parts(EncodedRecordParts& encoded) 
+{
     const std::uint64_t offset = active_->metadata.data_end;
     append_record(active_->fd.get(), encoded, offset);
     if (active_->metadata.record_count == 0U) {
@@ -68,22 +89,27 @@ std::uint64_t GenerationBuilder::append_record_parts(EncodedRecordParts& encoded
     built_.physical_records =
         checked_add_u64(built_.physical_records, 1, "generation builder physical records");
     built_.last_sequence = encoded.decoded.sequence;
-    return offset;
+    return offset;  // 返回记录在段中的偏移量
 }
 
 void GenerationBuilder::put(std::string_view key, std::string_view value) {
+    // Sequence号耗尽检查
     if (next_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
         throw StorageError(ErrorKind::kSequenceExhausted, {},
                            "generation builder sequence is exhausted");
     }
+    // 编码记录（使用当前 sequence）
     EncodedRecordParts encoded = encode_record(RecordOperation::kPut, key, value, next_sequence_);
+    // 追加到文件
     const std::uint64_t offset = append_record_parts(encoded);
+    // 处理索引：如果key已存在，减去旧值的大小
     std::string owned_key(key);
     const auto existing = built_.index.find(owned_key);
     if (existing != built_.index.end()) {
         built_.live_value_bytes -= existing->second.value_size;
         built_.live_record_bytes -= existing->second.record_size;
     }
+    // 创建 RecordLocation（记录在段中的位置）
     RecordLocation location;
     location.segment_id = active_->metadata.segment_id;
     location.record_offset = offset;
@@ -97,7 +123,7 @@ void GenerationBuilder::put(std::string_view key, std::string_view value) {
                                               "generation builder live value bytes");
     built_.live_record_bytes = checked_add_u64(built_.live_record_bytes, encoded.size(),
                                                "generation builder live record bytes");
-    ++next_sequence_;
+    ++next_sequence_;   // 下一个 sequence
 }
 
 BuiltGeneration GenerationBuilder::finish() {
