@@ -121,8 +121,8 @@ $BIN --db "$DB" verify
 典型输出：
 
 ```text
-ok operation=<database-uuid>:1:1
 C++17
+ok operation=<database-uuid>:1:1
 verify ok database_uuid=<database-uuid> generation=1 segments=1 logical_records=2 ...
 ```
 

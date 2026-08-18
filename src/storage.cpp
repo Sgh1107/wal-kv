@@ -54,12 +54,9 @@ void validate_open_options(const OpenOptions& options) {
     }
     // A rotated segment must always be able to hold at least one record
     // (segment header + smallest possible 1-byte-key record).
-    constexpr std::uint64_t kMinimumSegmentBytes =
-        kSegmentHeaderSize + kRecordHeaderSize + 1U + kRecordTrailerSize;
-    if (options.max_segment_bytes != 0U &&
-        options.max_segment_bytes < kMinimumSegmentBytes) {
-        invalid_option("max_segment_bytes must be 0 or at least " +
-                       std::to_string(kMinimumSegmentBytes));
+    constexpr std::uint64_t kMinimumSegmentBytes = kSegmentHeaderSize + kRecordHeaderSize + 1U + kRecordTrailerSize;
+    if (options.max_segment_bytes != 0U && options.max_segment_bytes < kMinimumSegmentBytes) {
+        invalid_option("max_segment_bytes must be 0 or at least " + std::to_string(kMinimumSegmentBytes));
     }
     if (options.recovery_limits.max_batch_operations == 0U ||
         options.recovery_limits.max_batch_operations > std::numeric_limits<std::uint32_t>::max() ||
@@ -70,6 +67,7 @@ void validate_open_options(const OpenOptions& options) {
 }
 
 bool all_decimal(std::string_view value) noexcept {
+    // std::all_of 用于判断一个范围内的所有元素是否都满足某个条件
     return !value.empty() && std::all_of(value.begin(), value.end(),
                                          [](char byte) { return byte >= '0' && byte <= '9'; });
 }
@@ -347,6 +345,11 @@ void renameat_retry(int directory_fd, const std::string& from, const std::string
     }
 }
 
+/**
+ * @param final_name 最终的文件名
+ * @param bytes 要写入的数据和大小
+ * @param replace_existing 是否允许替换
+ */
 void write_atomic_file(int directory_fd, const std::string& final_name, const std::byte* bytes,
                        std::size_t size, bool replace_existing) {
     if (!replace_existing) {
@@ -360,8 +363,8 @@ void write_atomic_file(int directory_fd, const std::string& final_name, const st
             throw_errno(ErrorKind::kIo, "probe " + final_name);
         }
     }
-    const std::string temporary_name = final_name + kManifestTemporarySuffix;
-    unlinkat_if_exists(directory_fd, temporary_name);
+    const std::string temporary_name = final_name + kManifestTemporarySuffix;   // MANIFEST-000001.tmp
+    unlinkat_if_exists(directory_fd, temporary_name);   // 清理旧临时文件
     UniqueFd file(openat_retry(directory_fd, temporary_name.c_str(),
                                O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK,
                                0640));
@@ -369,7 +372,7 @@ void write_atomic_file(int directory_fd, const std::string& final_name, const st
         throw_errno(ErrorKind::kIo, "create " + temporary_name);
     }
     pwrite_all(file.get(), bytes, size, 0);
-    sync_data(file.get(), "publish " + final_name);
+    sync_data(file.get(), "publish " + final_name);     // fdatasync() 持久化
     renameat_retry(directory_fd, temporary_name, final_name);
 }
 
