@@ -136,7 +136,7 @@ verify ok database_uuid=<database-uuid> generation=1 segments=1 logical_records=
 
 ```text
 validate key/value and reserve index publication slot
-  -> encode v2 record and CRC32C
+  -> encode record and CRC32C
   -> pwritev complete loop at active data_end
   -> fdatasync(active segment)
   -> publish index, sequence and statistics
@@ -154,7 +154,7 @@ validate key/value and reserve index publication slot
 `fdatasync`：
 
 - 成功返回后整批立即可见，返回的 `OperationId` 是 COMMIT 记录的 sequence。
-- 崩溃后要么整批可见、要么整批不可见；未提交 batch 从 BEGIN 起整批截断（与旧 v2 batch 相同）。
+- 崩溃后要么整批可见、要么整批不可见；未提交 batch 从 BEGIN 起整批截断。
 - 一批只产生一次 `fdatasync`，`wal_records` 只统计操作数，`physical_records` 额外计入
   BEGIN/COMMIT。
 - batch 大小受 `RecoveryLimits::max_batch_operations` / `max_batch_bytes` 约束。
@@ -162,7 +162,7 @@ validate key/value and reserve index publication slot
 ### 恢复与损坏分类
 
 - active segment 末尾的 incomplete header/payload/trailer 可以截断到最后合法 offset。
-- 旧 v2 batch 只有完整 `BEGIN + operations + COMMIT` 才一次性应用；缺 COMMIT 时从 BEGIN 整批截断。
+- 旧 batch 只有完整 `BEGIN + operations + COMMIT` 才一次性应用；缺 COMMIT 时从 BEGIN 整批截断。
 - 完整 record 的 CRC 错误、非法 operation、sequence 回退、sealed segment 长度不一致、UUID/generation 不一致和中间区域损坏都属于 corruption，不能静默跳过。
 - `--no-tail-repair` 可把恢复切换为严格模式，发现残缺尾部时只报错、不修改文件。
 - generation 内 sequence 耗尽后普通写入拒绝，但可读实例仍可 `compact()` 到新 generation，从 sequence 1 恢复写能力。
@@ -237,7 +237,7 @@ pin old generation and collect live index entries
 | `MANIFEST-*` | 绑定 database UUID、generation、feature flags 和有序 segment 清单 |
 | `g*-s*.wal` | 带 segment identity 的 append-only WAL；默认只有一个 active segment，启用轮转后同一 generation 可含多个 sealed segment 与一个 active segment |
 
-v2 record 由 64-byte header、key/value payload 和 8-byte trailer 组成。所有整数逐字段按 little-endian 编码，不直接序列化 C++ struct；CRC32C 覆盖 header 与 payload，校验值连同 `END2` magic 放在 trailer。sequence 在 generation 内严格递增，`UINT64_MAX` 保留为 exhausted sentinel。segment header/footer、manifest、CURRENT 同样带 magic、版本号与 CRC32C。v2 格式用 `BEGIN/COMMIT` batch 记录表达原子批量写入：公开 API 的 `WriteBatch` 直接写出这种 batch，recovery 也能正确重放旧版本写入的 batch。
+record 由 64-byte header、key/value payload 和 8-byte trailer 组成。所有整数逐字段按 little-endian 编码，不直接序列化 C++ struct；CRC32C 覆盖 header 与 payload，校验值连同 `END2` magic 放在 trailer。sequence 在 generation 内严格递增，`UINT64_MAX` 保留为 exhausted sentinel。segment header/footer、manifest、CURRENT 同样带 magic、版本号与 CRC32C。磁盘格式用 `BEGIN/COMMIT` batch 记录表达原子批量写入：公开 API 的 `WriteBatch` 直接写出这种 batch，recovery 也能正确重放早期版本写入的 batch。项目目前只维护这一套磁盘格式，magic 与版本号仅用于格式自标识；早期遗留的 `data.wal` 只在打开时被检测到并报 `kMigrationRequired`。
 
 ## 代码文件结构
 
@@ -254,7 +254,7 @@ wal-kv/
 │   ├── database.cpp                  # public PImpl 包装
 │   ├── database_engine.cpp        # CRUD、锁、poison、stats、阻塞式 compaction
 │   ├── storage.cpp                # 目录/路径、LOCK、segment、MANIFEST/CURRENT 发布
-│   ├── storage_format.cpp         # little-endian v2 codec 与格式校验
+│   ├── storage_format.cpp         # little-endian codec 与格式校验
 │   ├── wal_scanner.cpp            # buffered scan、streaming CRC、旧 batch 原子 replay
 │   ├── recovery.cpp               # replay、索引重建、尾部修复与资源预算
 │   ├── generation_builder.cpp     # compaction 新 generation 构建
@@ -307,7 +307,7 @@ key/value 都是二进制字节串：key 为 1 到 64 KiB，value 可以为空�
 
 | API | 语义 |
 | --- | --- |
-| `Database::open(path, options)` | 加锁、打开或创建 v2 数据库、replay WAL |
+| `Database::open(path, options)` | 加锁、打开或创建数据库、replay WAL |
 | `get(key)` | 返回 `std::optional<std::string>`；不存在时为 `std::nullopt` |
 | `put/put_with_id` | 同步持久化 value；后者返回稳定 `OperationId` |
 | `write_batch(batch)` | 原子提交整批 put/delete，单次同步；返回 COMMIT 的 `OperationId` |
@@ -340,7 +340,7 @@ options.recovery_limits.max_recovery_time = std::chrono::seconds(30);
   （segment header + 一条最小 record）。
 - `read_only`：以共享锁只读打开，不创建/修复任何文件；`put/erase/compact` 会以
   `kInvalidArgument` 失败。写者持有独占锁时只读打开会得到 `kLockBusy`。
-- `RecoveryLimits` 中 `max_batch_operations`（默认 65536）与 `max_batch_bytes`（默认 256 MiB）同时约束 `WriteBatch` 写入与旧 v2 batch 恢复的上限；`max_recovery_time` 为 0 表示不限时。
+- `RecoveryLimits` 中 `max_batch_operations`（默认 65536）与 `max_batch_bytes`（默认 256 MiB）同时约束 `WriteBatch` 写入与旧 batch 恢复的上限；`max_recovery_time` 为 0 表示不限时。
 - `RecoveryLimits::cancelled` 还可接收回调，让嵌入式宿主主动取消超时之外的长恢复。
 
 同一 `Database` 实例支持多线程调用。写操作由单 writer mutex 串行；读取只在查索引和固定 generation 时持共享锁，物理 I/O 在锁外完成。析构不能与成员调用并发，实例也不应在多线程进程 `fork()` 后继续使用。
@@ -394,8 +394,8 @@ options.recovery_limits.max_recovery_time = std::chrono::seconds(30);
 | `--max-records <n>` | 恢复最多接受的逻辑 record 数 |
 | `--max-live-keys <n>` | 最多重建的 live key 数 |
 | `--max-index-bytes <n>` | 内存索引估算上限 |
-| `--max-batch-operations <n>` | 兼容旧 v2 batch 的 operation 上限 |
-| `--max-batch-bytes <n>` | 兼容旧 v2 batch 的 payload 上限 |
+| `--max-batch-operations <n>` | 兼容旧 batch 的 operation 上限 |
+| `--max-batch-bytes <n>` | 兼容旧 batch 的 payload 上限 |
 | `--recovery-timeout-ms <n>` | open/inspection 的恢复时间预算；0 表示不限制 |
 
 CLI 只提供稳定文本输出，不支持 JSON/JSONL。`get` 在 value 后补换行；需要逐字节无附加输出时使用库 API。
@@ -554,7 +554,7 @@ wal-kv: kind=corruption record CRC32C is invalid [file=g...-s....wal offset=4096
 
 | CTest target | 覆盖重点 |
 | --- | --- |
-| `wal-kv-codec-tests` | CRC32C vector、v2 codec round-trip、长度边界 |
+| `wal-kv-codec-tests` | CRC32C vector、codec round-trip、长度边界 |
 | `wal-kv-database-tests` | CRUD、binary data、reopen、参数/锁/迁移错误 |
 | `wal-kv-batch-tests` | 原子批量提交、同批重复 key、二进制数据、限额与 compaction |
 | `wal-kv-rotation-tests` | 分段 seal、最小阈值、中断轮转修复、孤儿文件清理与 inspection |
@@ -595,7 +595,7 @@ benchmark 不是正确性测试，它只记录同步写吞吐、随机读吞吐�
 - 单机单写者：一个数据库目录同一时刻只能有一个独占写实例；共享锁只读实例可多个并存；没有多进程并发写、没有跨主机复制。
 - 没有后台/自动 compaction、没有快照与备份工具、没有数据加密。
 - 内存索引全量常驻：live key 越多，索引越大，可用 `RecoveryLimits` 在打开时限制。
-- 没有提供 legacy v1 → v2 的迁移工具；发现旧 `data.wal` 会明确报 `kMigrationRequired`。
+- 发现早期遗留的 `data.wal` 会明确报 `kMigrationRequired`，不提供自动迁移工具。
 
 ## 阅读建议
 
