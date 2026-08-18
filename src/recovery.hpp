@@ -31,6 +31,8 @@ struct RecoveryState {
     std::uint64_t live_value_bytes = 0;
     /// 所有存活记录（键+值+元数据）占用的总字节数
     std::uint64_t live_record_bytes = 0;
+    /// 重建的内存索引（key -> 记录位置）
+    Index index;
     /// 重建的内存索引占用的字节数
     std::uint64_t index_bytes = 0;
     

@@ -8,7 +8,7 @@
 项目磁盘格式目前只有一套（`kFormatVersion = 2` + magic 中的 `'2'` 只是格式自标识，
 并非「v1/v2 两套并存」）。README 中的命名残留已清理，但代码与其余文档还有收尾项：
 
-- [ ] 统一 `docs/` 下残留的「v2 / legacy v1」表述（README 已清理）：
+- [x] 统一 `docs/` 下残留的「v2 / legacy v1」表述（README 已清理）：
   - `docs/compared-with-traditional-kv.md` L66（`encode v2 record`）
   - `docs/top-11-interview-questions.md` L73、L80（`v2 记录`、`kFormatVersion = 2 与 legacy v1`）
   - `docs/top-11-interview-answers.md` L160-175（magic 里的 `'2'`、`legacy v1`）
@@ -17,7 +17,7 @@
   是真实落盘标记。推荐保留（改掉会让既有数据库无法打开），并统一口径为
   「版本号只是格式自标识，项目只有一套格式」。`docs/top-11-interview-answers.md`
   L173-175 已给出这一结论，需回写到 README 与其他文档。
-- [ ] 澄清 `src/storage.hpp` L53 的 `/// @todo all version v2`（挂在
+- [x] 澄清 `src/storage.hpp` L53 的 `/// @todo all version v2`（挂在
   `legacy_v1_wal_exists` 声明上）：含义不明，需确认是「计划删除 legacy 检测」还是仅作记录。
 - [ ] 决定 legacy `data.wal` 探测的去留：`legacy_v1_wal_exists`（`src/storage.cpp`
   L774-785）只在打开时探测并抛 `kMigrationRequired`（L617-620），但没有任何迁移工具/路径。
